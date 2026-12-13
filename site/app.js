@@ -1,3 +1,4 @@
+import {drawArena} from "./boxer.mjs";
 const $=id=>document.getElementById(id);
 const defaults={stance:0,difficulty:0,speed:"1",adaptive:false,voice:false,reduced:false,guides:true,loop:false,ghost:true,keys:"jkuinmwsadfhqezc",best:[0,0,0,0],medals:[0,0,0,0]};
 let prefs={...defaults};
@@ -44,33 +45,8 @@ function render(){
  $("record").textContent=mode===2?"Local best: "+(prefs.best[+$("exercise").value]||0)+" pts · "+(["—","Bronze","Silver","Gold"][prefs.medals[+$("exercise").value]]||"—"):"";
  draw(s.frame,rep&&$("ghost").checked?s.ghost:null);
 }
-const ctx=$("ring").getContext("2d"),W=960,H=540;
-function line(x,y,a,b,color,width=4){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke();}
-function oval(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();}
-function fighter(x,y,scale,facing,m,color,alpha=1,front=false){
- ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.scale(scale*facing,scale);const id=m?.move??-1,p=Math.sin(Math.PI*(m?.progress??0));
- let dx=(id===12?-25:id===13?25:id===14||id===15?12:0)*p,dy=(id===14||id===15?36:id===12||id===13?12:0)*p;
- if(id>=6&&id<=10)ctx.translate((id===7||id===8?-1:1)*28*p,0);
- oval(0,6,60,12,"#080c13");line(-22,-104,-39,-47,"#506278",22);line(-39,-47,-50,0,"#93a2b5",17);line(24,-104,39,-47,"#43536b",22);line(39,-47,52,0,"#93a2b5",17);
- oval(-55,0,21,8,"#131b28");oval(56,0,21,8,"#131b28");
- oval(0,-155+dy,46,65,"#40536b");oval(dx,-228+dy,29,33,"#c19c86");oval(dx+8,-235+dy,22,24,"#253443");
- let l=[-29,-190+dy],r=[44,-185+dy];if(id>=0&&id<6){let hand=id%2===0?l:r;hand[0]+=105*p;hand[1]+=(id>=4?-48:id>=2?14:-6)*p;}if(id===11){l[1]-=32*p;r[1]-=32*p;}
- line(-35,-177+dy,-52,-151+dy,"#8193a9",17);line(-52,-151+dy,...l,"#8193a9",17);line(35,-176+dy,53,-150+dy,"#8193a9",17);line(53,-150+dy,...r,"#8193a9",17);
- oval(...l,24,20,color);oval(...r,24,20,color);
- if($("guides").checked){line(-75,12,75,12,"#c9f46d88",2);line(-18,-218+dy,18,-218+dy,"#6ce4ee77",2);}
- ctx.restore();
-}
-function draw(f,ghost){
- const gradient=ctx.createLinearGradient(0,0,0,H);gradient.addColorStop(0,"#101b2a");gradient.addColorStop(1,"#24364a");ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
- ctx.fillStyle="#26374a";ctx.beginPath();ctx.moveTo(165,168);ctx.lineTo(795,168);ctx.lineTo(930,490);ctx.lineTo(30,490);ctx.closePath();ctx.fill();
- for(const h of [0,24,48]){line(50,150+h,910,150+h,"#637791",3);line(50,150+h,30,420+h,"#637791",3);line(910,150+h,930,420+h,"#637791",3);}
- for(const [x,y]of [[50,150],[910,150],[30,420],[930,420]])line(x,y-24,x,y+70,"#a8b6c7",12);
- ctx.fillStyle="#8397af";ctx.font="bold 13px system-ui";ctx.fillText("CORNER COACH  /  "+["FIRST PERSON","LEFT SIDE","RIGHT SIDE","STANCE"][camera],30,35);
- const mirror=f.stance,dist=Math.max(90,Math.min(230,f.distance*75));
- if(camera===0){fighter(480,390,1.08,-1,f.partner,"#e75f64");const m=f.player,p=Math.sin(Math.PI*(m?.progress??0)),shift=$("reduced").checked?0:f.lateral*45;let left=340+shift,right=620+shift,yy=492;if(m?.move<6){if(m.move%2===0)left+=85*p;else right-=85*p;yy-=115*p;}oval(left,yy,58,43,"#c9f46d");oval(right,yy,58,43,"#c9f46d");if(ghost)oval(480+(ghost.lateral||0)*45,480,40,22,"#6ce4ee70");}
- else {const sign=camera===2?-1:1;const px=480-dist*sign+(f.lateral||0)*45*mirror,ox=480+dist*sign;if(ghost)fighter(480-dist*sign+ghost.lateral*45,430,.95,sign*mirror,ghost.player,"#6ce4ee",.42);fighter(ox,400,.88,-sign,f.partner,"#e75f64");fighter(px,camera===3?442:430,.95,sign*mirror,f.player,"#c9f46d");}
- ctx.fillStyle="#edf2fa";ctx.font="700 16px system-ui";ctx.fillText(f.phase+" · "+f.pattern,30,515);
-}
+const ctx=$("ring").getContext("2d");
+function draw(f,ghost){drawArena(ctx,f,{camera,tick:state.elapsed??state.cursor??0,ghost,guides:$("guides").checked,reduced:$("reduced").checked});}
 function tick(now){const delta=lastTime?Math.min(100,now-lastTime):0;lastTime=now;
  if(playing&&api){acc+=delta*(mode===2&&state.kind==="session"?1:+$("speed").value)*60/1000;let n=Math.floor(acc);acc-=n;if(n>0){
  if(state.kind!=="session"){const [a,b]=bounds();let next=state.cursor+n;if(next>=b){if($("loop").checked)next=a+(next-a)%Math.max(1,b-a+1);else{next=b;playing=false;}}api.cc_seek(next);}else api.cc_tick(n);

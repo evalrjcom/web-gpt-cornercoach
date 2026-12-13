@@ -34,3 +34,7 @@ J/K jab/cross, U/I hooks, N/M uppercuts, W/S forward/back, A/D side steps, F piv
 ## Upstream sync
 
 Review upstream changes before updating src/lesson.rs and src/sim.rs; rerun Rust tests and WASM smoke tests. Browser UI lives in site/ and the bridge in src/lib.rs.
+
+## v0.2.0 — articulated boxer renderer
+
+The Canvas renderer projects metre-scale 3D skeletons with two-link inverse kinematics, separate hip and shoulder rotation, articulated punch paths, slips, bobs, weaves, footwork, gloves and shaded kit. Four camera projections use the same pose data. All motion remains procedural and illustrative, not motion-captured or biomechanically validated. Run `node tests/pose.mjs` for fixed limb-length, pose and finite-coordinate rendering checks.

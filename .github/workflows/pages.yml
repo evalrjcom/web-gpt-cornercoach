@@ -29,6 +29,7 @@ jobs:
         run: |
           node --input-type=module --check < site/app.js
           node tests/smoke.mjs
+          node tests/pose.mjs
       - name: Upload build for manual preview
         uses: actions/upload-artifact@v4
         with:
