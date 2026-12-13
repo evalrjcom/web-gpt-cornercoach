@@ -18,7 +18,7 @@ function segment(parent,material,r1,r2){
 }
 function lathe(parent,material,points){return mesh(parent,new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),48),material);}
 function athlete(scene,kit,ghost=false){
- const root=group(scene),skin=mat(kit.skin,.63),darkSkin=mat(kit.darkSkin,.76),fabric=mat(kit.shirt,.92),shorts=mat(kit.shorts,.86),trim=mat(kit.trim,.7),leather=mat(kit.glove,.36),seam=mat(kit.seam,.66),hair=mat(kit.hair,.95),white=mat(0xe6e4df,.58),black=mat(0x19181c,.68),sole=mat(0x111820,.91);
+ const root=group(scene),skin=mat(kit.skin,.63),darkSkin=mat(kit.darkSkin,.76),fabric=mat(kit.shirt,.92),shorts=mat(kit.shorts,.86),trim=mat(kit.trim,.7),leather=new T.MeshPhysicalMaterial({color:kit.glove,roughness:.39,metalness:0,clearcoat:.28,clearcoatRoughness:.48}),seam=mat(kit.seam,.66),hair=mat(kit.hair,.95),white=mat(0xe6e4df,.58),black=mat(0x19181c,.68),sole=mat(0x111820,.91);
  if(ghost)for(const m of [skin,darkSkin,fabric,shorts,trim,leather,seam,hair,white,black,sole]){m.color.setHex(0x42d6ef);m.transparent=true;m.opacity=.24;m.depthWrite=false;}
  const hips=group(root),torso=group(root),head=group(root);
  const pelvis=lathe(hips,shorts,[[.09,-.16],[.15,-.12],[.18,-.04],[.17,.07],[.14,.1]]);pelvis.scale.z=.76;
@@ -53,13 +53,29 @@ function athlete(scene,kit,ghost=false){
   const shoulder=ell(root,skin,0,0,0,.075,.081,.074),elbow=ell(root,skin,0,0,0,.048,.048,.048);
   const glove=group(root);
   // Local Z points toward knuckles, wrist is origin. Thumb is on inner side.
-  const cuff=lathe(glove,leather,[[.047,-.045],[.050,-.025],[.048,.034]]);cuff.rotation.x=Math.PI/2;
-  const strap=lathe(glove,seam,[[.051,-.026],[.052,-.005],[.051,.009]]);strap.rotation.x=Math.PI/2;
-  ell(glove,leather,0,.005,.079,.071,.065,.092);
-  ell(glove,leather,0,.014,.129,.068,.061,.050);
-  const thumb=ell(glove,leather,0,-.02,.052,.031,.043,.055);
-  const badge=box(glove,white,0,.051,.001,.049,.003,.019);
-  const stitching=ell(glove,seam,0,-.049,.089,.05,.006,.055);
+  // Continuous sculpted padding: elliptical cross sections along wrist-to-knuckle Z.
+  const profile=[[0,.045,.038],[.025,.054,.046],[.055,.070,.058],[.092,.078,.066],[.13,.075,.064],[.162,.060,.050],[.183,.031,.029],[.19,.001,.001]];
+  const vertices=[],indices=[],rings=64,sections=64;
+  for(let j=0;j<=sections;j++){
+   const z=.19*j/sections;
+   let k=0;while(k<profile.length-2&&z>profile[k+1][0])k++;
+   const a=profile[k],b=profile[k+1],u=(z-a[0])/(b[0]-a[0]),w=u*u*(3-2*u);
+   const rx=T.MathUtils.lerp(a[1],b[1],w),ry=T.MathUtils.lerp(a[2],b[2],w);
+   for(let n=0;n<=rings;n++){const q=n/rings*Math.PI*2;vertices.push(rx*Math.cos(q),ry*Math.sin(q)+.008*Math.sin(Math.PI*z/.19),z);}
+  }
+  for(let j=0;j<sections;j++)for(let n=0;n<rings;n++){const a=j*(rings+1)+n,b=a+rings+1;indices.push(a,a+1,b,b,a+1,b+1);}
+  const shell=new T.BufferGeometry();shell.setAttribute("position",new T.Float32BufferAttribute(vertices,3));shell.setIndex(indices);shell.computeVertexNormals();mesh(glove,shell,leather);
+  const cuff=lathe(glove,leather,[[.041,-.074],[.052,-.074],[.055,-.060],[.054,-.012],[.047,.018],[.041,.018]]);cuff.rotation.x=Math.PI/2;
+  const strap=lathe(glove,seam,[[.056,-.058],[.057,-.048],[.057,-.019],[.055,-.010]]);strap.rotation.x=Math.PI/2;
+  const thumb=ell(glove,leather,0,-.034,.061,.035,.034,.069);
+  const palm=ell(glove,seam,0,-.045,.067,.044,.016,.058);
+  box(glove,white,0,.057,-.035,.052,.003,.026);
+  // Curved piping follows the actual padded shell; stitches are subtle leather details.
+  for(const sign of [-1,1]){
+   const points=profile.slice(1,-1).map(([z,rx,ry])=>new T.Vector3(sign*rx*.86,-ry*.49+.008*Math.sin(Math.PI*z/.19),z));
+   mesh(glove,new T.TubeGeometry(new T.CatmullRomCurve3(points),40,.0018,6,false),seam);
+   for(let j=0;j<12;j++){const z=.026+j*.010;let k=0;while(k<profile.length-2&&z>profile[k+1][0])k++;const a=profile[k],b=profile[k+1],u=(z-a[0])/(b[0]-a[0]),w=u*u*(3-2*u);const rx=T.MathUtils.lerp(a[1],b[1],w),ry=T.MathUtils.lerp(a[2],b[2],w);const stitch=ell(glove,seam,sign*rx*.89,-ry*.46+.008*Math.sin(Math.PI*z/.19),z,.0018,.0018,.003);}
+  }
   arms.push({upper,fore,shoulder,elbow,glove,thumb});gloves.push(glove);
   const thigh=segment(root,skin,.086,.061),shin=segment(root,skin,.061,.038),shortLeg=segment(root,shorts,.091,.083);
   const knee=ell(root,skin,0,0,0,.062,.065,.06),boot=group(root);
@@ -81,14 +97,19 @@ function athlete(scene,kit,ghost=false){
    const axis=V(p[2]).sub(V(p[1])).normalize();
    // Orthonormal frame: wrist extension is fixed to forearm, hand roll is mirrored.
    const side=(i===0?-1:1)*r.lead;
-   const ref=new T.Vector3(0,1,0);
-   if(Math.abs(axis.dot(ref))>.96)ref.set(0,0,1);
-   const right=new T.Vector3().crossVectors(ref,axis).normalize(),up=new T.Vector3().crossVectors(axis,right).normalize();
-   a.glove.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right,up,axis));
-   const id=move?.move??-1,pr=move?.progress??0,active=id>=0&&id<6&&id%2===i;
+   // Project a mirrored medial reference onto the wrist plane. Unlike a world-up
+   // switch this stays continuous through upright guard and uppercuts.
+   const medial=new T.Vector3(-side,0,0);
+   const id=move?.move??-1,pr=T.MathUtils.clamp(move?.progress??0,0,1),active=id>=0&&id<6&&id%2===i;
    const drive=Math.sin(Math.PI*pr);
-   const roll=side*(active&&id<4?(.30+.95*drive):.20);
-   a.glove.rotateZ(roll);a.thumb.position.x=-side*.057;
+   const desired=medial.clone().multiplyScalar(1-(active&&id<2?.88*drive:active&&id<4?.35*drive:0));
+   desired.y+=active&&id<2?-.9*drive:active&&id<4?-.35*drive:active&&id<6?.30*drive:0;
+   desired.addScaledVector(axis,-desired.dot(axis));
+   if(desired.lengthSq()<1e-8){desired.set(0,0,1);desired.addScaledVector(axis,-desired.dot(axis));}
+   if(desired.lengthSq()<1e-8)desired.set(0,1,0).addScaledVector(axis,-axis.y);
+   const right=desired.normalize().multiplyScalar(-side),up=new T.Vector3().crossVectors(axis,right).normalize();
+   a.glove.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right,up,axis));
+   a.thumb.position.x=-side*.057;a.thumb.rotation.y=-side*.22;
    const l=legs[i],q=r.legs[i];l.thigh.set(q[0],q[1]);l.shin.set(q[1],q[2]);
    const end=V(q[0]).lerp(V(q[1]),.64).toArray();l.shortLeg.set(q[0],end);
    l.knee.position.copy(V(q[1]));l.boot.position.copy(V(q[2]));l.boot.rotation.y=side*.13+(id===10&&i===1?.60*drive*r.lead:0);
