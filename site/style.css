@@ -2,3 +2,5 @@
 #lessonNav{margin:12px 0;justify-content:space-between}#lessonProgress{color:var(--accent);font-size:13px;font-weight:700}
 
 #graphicsNote{font-size:12px;margin:-5px 0 15px;color:var(--muted)}
+
+.combo-strip{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.combo-strip span{padding:9px 12px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-weight:700}.combo-strip .active{background:var(--accent);color:#141a10;border-color:var(--accent)}.combo-strip .done{color:var(--accent)}
