@@ -1,1 +1,36 @@
-# web-gpt-cornercoach
+# Corner Coach Web
+
+Browser edition of [Corner Coach desktop](https://github.com/evalrjcom/rust-gpt-boxingtrainer), based on its v0.3.0 simulation. The upstream lesson and simulation modules are copied unchanged from [eb1661e](https://github.com/evalrjcom/rust-gpt-boxingtrainer/commit/eb1661e06ebfd2829e0acc8dc9a9b2d80e126c75). This is a same-owner adaptation; upstream had no LICENSE file at the inspected path, so no new license grant is asserted.
+
+**Expected site:** https://evalrjcom.github.io/web-gpt-cornercoach/
+
+## Features
+
+19 lessons, three drills, four timed challenge stages, adaptive timing, original Rust scoring and medals, replay, missed-rep review, aligned ghost, replay loop marks and retry, timing heatmap, four schematic camera views, orthodox/southpaw, touch and keyboard controls, remapping, browser speech synthesis and local best scores. No backend, credentials, webcam or microphone are required. This is a virtual timing simulator, not real-world technique assessment or AI vision.
+
+The FLTK arena renderer, bundled voice clips, native profile files and exact desktop replay UI are not ported: the browser uses a Canvas renderer, localStorage and system browser speech instead. Audio availability depends on the browser. The web app uses raw WebAssembly exports and JSON snapshots; no JS build dependencies.
+
+## Local build
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo test
+cargo build --release --target wasm32-unknown-unknown
+cp target/wasm32-unknown-unknown/release/cornercoach_web.wasm site/
+node tests/smoke.mjs
+python3 -m http.server 8000 --directory site
+```
+
+Open http://localhost:8000. Do not open the HTML directly from the filesystem because WASM uses fetch.
+
+## GitHub Pages
+
+In repository Settings → Pages → Build and deployment, choose **GitHub Actions** as source once. Run the Build and deploy Corner Coach workflow or push to main. The workflow tests the core, compiles WASM, smoke-tests exports, and publishes the site directory. Build artifact cornercoach-web is available independently of deployment. No token or secret is needed after Pages is enabled.
+
+## Controls
+
+J/K jab/cross, U/I hooks, N/M uppercuts, W/S forward/back, A/D side steps, F pivot, H guard, Q/E slips, Z bob, C weave. Space play/pause (focused buttons retain native keyboard activation), 1–4 camera, F6/F7 marks, F8 retry. Touch controls mirror the keyboard. Switching exercises resets the active round. Closing the tab or hiding it pauses play. Personal records are saved in this browser only.
+
+## Upstream sync
+
+Review upstream changes before updating src/lesson.rs and src/sim.rs; rerun Rust tests and WASM smoke tests. Browser UI lives in site/ and the bridge in src/lib.rs.
