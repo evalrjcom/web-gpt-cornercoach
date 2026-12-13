@@ -68,8 +68,24 @@ function render(){
  $("record").textContent=mode===2?"Local best: "+(prefs.best[+$("exercise").value]||0)+" pts · "+(["—","Bronze","Silver","Gold"][prefs.medals[+$("exercise").value]]||"—"):"";
  draw(s.frame,rep&&$("ghost").checked?s.ghost:null);
 }
-const ctx=$("ring").getContext("2d");
-function draw(f,ghost){drawArena(ctx,f,{camera,tick:state.elapsed??state.cursor??0,ghost,guides:$("guides").checked,reduced:$("reduced").checked,solo:mode===0&&isSolo(+$("exercise").value)});}
+const canvas=$("ring"),fallback=$("ringFallback"),ctx=fallback.getContext("2d");
+let studio=null,studioError=false;
+function draw(f,ghost){
+ const options={camera,tick:state.elapsed??state.cursor??0,ghost,guides:$("guides").checked,reduced:$("reduced").checked,solo:mode===0&&isSolo(+$("exercise").value)};
+ if(studio&&!studioError&&$("graphics").value==="3d"){
+  try{canvas.hidden=false;fallback.hidden=true;studio.draw(f,options);return;}catch(e){console.warn("3D renderer failed",e);studioError=true;}
+ }
+ canvas.hidden=true;fallback.hidden=false;drawArena(ctx,f,options);
+}
+async function loadStudio(){
+ try{const {createStudio}=await import("./studio3d.mjs");studio=createStudio(canvas);
+ $("graphics").disabled=false;$("graphicsNote").textContent="Studio 3D · real-time lighting and shadows";
+ if(state)render();
+ }catch(e){console.warn("WebGL unavailable",e);$("graphics").value="2d";$("graphicsNote").textContent="Compatibility graphics · WebGL unavailable";}
+}
+canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();studioError=true;$("graphics").value="2d";$("graphicsNote").textContent="Compatibility graphics · GPU context lost";if(state)render();});
+$("graphics").onchange=()=>{if(state)render();};
+
 function tick(now){const delta=lastTime?Math.min(100,now-lastTime):0;lastTime=now;
  if(playing&&api){acc+=delta*(mode===2&&state.kind==="session"?1:+$("speed").value)*60/1000;let n=Math.floor(acc);acc-=n;if(n>0){
  if(state.kind!=="session"){const [a,b]=bounds();let next=state.cursor+n;if(next>=b){if($("loop").checked)next=a+(next-a)%Math.max(1,b-a+1);else{next=b;playing=false;}}api.cc_seek(next);}else api.cc_tick(n);
@@ -92,6 +108,6 @@ async function init(){try{
  $("remap").onclick=()=>{const x=prompt("Enter 16 unique lowercase letters, in the displayed move order:",prefs.keys);if(x===null)return;if(!/^[a-z]{16}$/.test(x)||new Set(x).size!==16){alert("Enter exactly 16 distinct lowercase letters.");return;}prefs.keys=x;save();pads();};
  document.addEventListener("keydown",e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const key=e.key.toLowerCase();if(key===" "&&e.target.tagName!=="BUTTON"){e.preventDefault();toggle();}else if(/^[1-4]$/.test(key)){camera=+key-1;render();}else if(["f6","f7","f8"].includes(key)){e.preventDefault();if(key==="f8")retry();else mark(key==="f6"?0:1);}else{const i=prefs.keys.indexOf(key);if(key.length===1&&i>=0){e.preventDefault();action(i);}}});
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing){playing=false;stopVoice();render();}});
- pads();selectMode(0);$("play").disabled=false;$("status").textContent="Rust engine ready";requestAnimationFrame(tick);
+ pads();selectMode(0);$("play").disabled=false;$("status").textContent="Rust engine ready";requestAnimationFrame(tick);void loadStudio();
  }catch(error){$("status").textContent="Engine unavailable";$("cue").textContent="Could not load the training engine."; $("detail").textContent=String(error);console.error(error);}}
 init();

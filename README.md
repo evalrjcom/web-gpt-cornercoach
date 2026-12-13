@@ -42,3 +42,7 @@ The Canvas renderer projects metre-scale 3D skeletons with two-link inverse kine
 ## v0.2.1 — beginner-first lessons and glove alignment
 
 Learn opens on high guard, progresses through footwork, individual punches and defensive movements, and introduces combinations last. Solo lessons hide the partner. Previous/Next buttons traverse the curriculum; move keys or touch pads demonstrate individual techniques in Learn. New profiles start at 0.65×. Glove cuffs attach to the wrist and knuckles extend away from the elbow, with mirrored thumb silhouettes in all views including ghost replay. The renderer remains procedural; visual accuracy requires browser review.
+
+## v0.3.0 — Studio 3D
+
+The default renderer is a locally bundled, pinned Three.js WebGL studio with original procedural athlete meshes, articulated limb segments, modeled faces, 3D wrist-aligned gloves, boxing apparel, directional lighting, floor shadows and four perspectives. No externally hosted models or animation assets are used. Run `npm install --ignore-scripts && npm run vendor` before starting the local HTTP server. A compatibility Canvas renderer remains available on unsupported GPUs. These are procedural rigid-part models, not scanned athletes, skinned commercial meshes or motion-captured animation; the browser and device visual quality still requires manual verification. Three.js MIT license ships with the generated vendor files.

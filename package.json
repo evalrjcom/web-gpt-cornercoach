@@ -1,0 +1,1 @@
+{"name":"cornercoach-web","private":true,"type":"module","dependencies":{"three":"0.179.1"},"scripts":{"vendor":"node tools/vendor.mjs","test":"node tests/pose.mjs && node tests/curriculum.mjs"}}

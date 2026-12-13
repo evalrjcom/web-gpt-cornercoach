@@ -1,2 +1,5 @@
 /target/
 /site/*.wasm
+
+/node_modules/
+/site/vendor/
