@@ -65,13 +65,25 @@ function capsule(ctx,a,b,ra,rb,color){
  polygon(ctx,[[a[0]+nx*ra,a[1]+ny*ra],[b[0]+nx*rb,b[1]+ny*rb],[b[0]-nx*rb,b[1]-ny*rb],[a[0]-nx*ra,a[1]-ny*ra]],g);
  ellipse(ctx,a[0],a[1],ra,ra,color);ellipse(ctx,b[0],b[1],rb,rb,tint(color,.9));
 }
-function glove(ctx,p,s,color,angle=0){
- ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(angle);
- const g=ctx.createRadialGradient(-s*.25,-s*.35,s*.08,0,0,s*1.35);g.addColorStop(0,tint(color,1.65));g.addColorStop(.55,color);g.addColorStop(1,tint(color,.4));
- ellipse(ctx,0,0,s*.83,s,g);ellipse(ctx,s*.64,s*.28,s*.35,s*.56,tint(color,.8));
- ctx.fillStyle=tint(color,.53);ctx.fillRect(-s*.62,s*.64,s*1.24,s*.44);
- ctx.fillStyle="#e5e8e9";ctx.fillRect(-s*.34,s*.77,s*.68,s*.16);
- ctx.strokeStyle=tint(color,.55);ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,-s*.04,s*.58,.15,2.7);ctx.stroke();ctx.restore();
+// Wrist is the attachment point. The local positive Y axis points back to
+// the elbow; knuckles extend in the opposite direction. No floating cuffs.
+export function gloveBasis(elbow,wrist,handedness=1){
+ const dx=wrist[0]-elbow[0],dy=wrist[1]-elbow[1],len=Math.hypot(dx,dy);
+ const forward=len>1e-6?[dx/len,dy/len]:[0,-1];
+ return {angle:Math.atan2(forward[1],forward[0])+Math.PI/2,forward,thumb:handedness<0?-1:1};
+}
+function glove(ctx,elbow,wrist,s,color,handedness=1){
+ const {angle,thumb}=gloveBasis(elbow,wrist,handedness);
+ ctx.save();ctx.translate(wrist[0],wrist[1]);ctx.rotate(angle);
+ // Cuff straddles wrist, padded fist extends beyond it, not over the forearm.
+ const g=ctx.createRadialGradient(-s*.22,-s*.92,s*.07,0,-s*.72,s*1.25);
+ g.addColorStop(0,tint(color,1.48));g.addColorStop(.55,color);g.addColorStop(1,tint(color,.48));
+ ctx.fillStyle=tint(color,.58);ctx.beginPath();ctx.roundRect(-s*.57,-s*.13,s*1.14,s*.56,s*.12);ctx.fill();
+ ctx.fillStyle="#e5e8e9";ctx.fillRect(-s*.30,s*.13,s*.60,s*.12);
+ ellipse(ctx,0,-s*.73,s*.77,s*.87,g);
+ ellipse(ctx,thumb*s*.59,-s*.36,s*.31,s*.49,tint(color,.83));
+ ctx.strokeStyle=tint(color,.58);ctx.lineWidth=Math.max(1,s*.035);ctx.beginPath();ctx.arc(0,-s*.72,s*.55,.25,2.7);ctx.stroke();
+ ctx.restore();
 }
 function cameraProject(camera){
  const eye=camera===0?[0,1.56,-2.30]:camera===1?[-5.7,2.7,-.4]:camera===2?[5.7,2.7,.4]:[4.1,2.65,-5.0];
@@ -100,14 +112,14 @@ function boxer(ctx,project,root,angle,m,stance,tick,kit,ghost=false,reduced=fals
   ellipse(ctx,hd[0],hd[1],.091*s,.122*s,g);ellipse(ctx,hd[0],hd[1]-.078*s,.092*s,.049*s,kit.hair);
   const face=P(add(rig.head,[0,0,.087])),nose=P(add(rig.head,[0,-.012,.111]));if(face[2]<hd[2]){for(const side of [-1,1]){const eye=P(add(rig.head,[side*.035,.018,.084]));ellipse(ctx,eye[0],eye[1],.012*s,.006*s,"#222831");}ellipse(ctx,nose[0],nose[1],.013*s,.018*s,tint(skin,.86));const mouth=P(add(rig.head,[0,-.049,.086]));line(ctx,[mouth[0]-.024*s,mouth[1]],[mouth[0]+.024*s,mouth[1]],tint(skin,.55),Math.max(1,.006*s));}
  });
- for(const arm of rig.arms){limb(arm[0],arm[1],.063,.048,skin);limb(arm[1],arm[2],.047,.039,skin);const a=P(arm[1]),b=P(arm[2]);enqueue(arm[2],()=>glove(ctx,b,.094*b[3],gloves,Math.atan2(b[1]-a[1],b[0]-a[0])+Math.PI/2));}
+ for(const [i,arm] of rig.arms.entries()){limb(arm[0],arm[1],.063,.048,skin);limb(arm[1],arm[2],.047,.039,skin);const a=P(arm[1]),b=P(arm[2]);enqueue(arm[2],()=>glove(ctx,a,b,.079*b[3],gloves,(i===0?1:-1)*rig.lead));}
  ctx.save();if(ghost)ctx.globalAlpha=.38;
  parts.sort((a,b)=>b[0]-a[0]);for(const [,draw]of parts)draw();ctx.restore();
  return rig;
 }
 const PLAYER={skin:"#b9815c",shirt:"#283c50",shorts:"#263b54",gloves:"#a6d94e",hair:"#222127"};
 const PARTNER={skin:"#916044",shirt:"#702e3a",shorts:"#3b303e",gloves:"#d63f4c",hair:"#1e1a1a"};
-export function drawArena(ctx,frame,{camera=3,tick=0,ghost=null,guides=true,reduced=false}={}){
+export function drawArena(ctx,frame,{camera=3,tick=0,ghost=null,guides=true,reduced=false,solo=false}={}){
  const W=960,H=540,project=cameraProject(camera);
  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#090e18");bg.addColorStop(.6,"#1d2d40");bg.addColorStop(1,"#111b27");ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
  for(let i=0;i<7;i++){const x=70+i*137;ellipse(ctx,x,58,43,5,"#cbd9e8");const glow=ctx.createRadialGradient(x,58,1,x,58,100);glow.addColorStop(0,"#d1e5ff22");glow.addColorStop(1,"#d1e5ff00");ellipse(ctx,x,58,100,100,glow);}
@@ -119,23 +131,23 @@ export function drawArena(ctx,frame,{camera=3,tick=0,ghost=null,guides=true,redu
  const ropes=edges=>{for(const i of edges){const a=corners[i],b=corners[(i+1)%4];for(const y of [.48,.82,1.15]){const A=project([a[0],y,a[2]]),B=project([b[0],y,b[2]]);if(A[2]>.2&&B[2]>.2)line(ctx,A,B,y===.82?"#bd4957":"#b5c3d0",3);} }};
  ropes(backEdges);
  for(const c of corners){const a=project(c),b=project(add(c,[0,1.35,0]));if(a[2]>.3&&b[2]>.3)line(ctx,a,b,"#5d7186",12);}
- const gap=clamp(frame.distance||1.8,1.1,2.5),player=[(frame.lateral||0)*.65,0,-gap/2],partner=[0,0,gap/2];
+ const gap=clamp(frame.distance||1.8,1.1,2.5),player=[(frame.lateral||0)*.65,0,solo?0:-gap/2],partner=[0,0,gap/2];
  const shadow=root=>{const p=project(root);ellipse(ctx,p[0],p[1],p[3]*.28,p[3]*.1,"#07101a77");};
- shadow(partner);if(camera!==0)shadow(player);
- if(guides&&camera!==0){for(const x of [-.19,.19]){const a=project(add(player,[x,.01,x<0?.245:-.24]));ellipse(ctx,a[0],a[1],a[3]*.08,a[3]*.04,"#a6d94e88");}line(ctx,project([player[0],.01,player[2]]),project([0,.01,partner[2]]),"#6ce4ee55",2);}
+ if(!solo)shadow(partner);if(camera!==0)shadow(player);
+ if(guides&&camera!==0){for(const x of [-.19,.19]){const a=project(add(player,[x,.01,x<0?.245:-.24]));ellipse(ctx,a[0],a[1],a[3]*.08,a[3]*.04,"#a6d94e88");}if(!solo)line(ctx,project([player[0],.01,player[2]]),project([0,.01,partner[2]]),"#6ce4ee55",2);}
  const drawPlayer=()=>boxer(ctx,project,player,0,frame.player,frame.stance,tick,PLAYER,false,reduced);
  const drawPartner=()=>boxer(ctx,project,partner,Math.PI,frame.partner,1,tick+15,PARTNER,false,reduced);
  if(camera===0){
-  drawPartner();
+  if(!solo)drawPartner();
   const rig=pose(frame.player,frame.stance,tick,reduced);
   // First-person arms use the same joint positions with a camera-space projection.
   const view=(p)=>[480+p[0]*550,560-(p[1]-1.0)*320-p[2]*165,0,410];
-  for(const arm of rig.arms){const a=view(arm[0]),b=view(arm[1]),c=view(arm[2]);const start=[a[0]+(a[0]<480?-140:140),H+65];capsule(ctx,start,b,31,23,PLAYER.skin);capsule(ctx,b,c,23,17,PLAYER.skin);glove(ctx,c,43,PLAYER.gloves,Math.atan2(c[1]-b[1],c[0]-b[0])+Math.PI/2);}
-  if(ghost){ctx.save();ctx.globalAlpha=.35;for(const arm of pose(ghost.player,ghost.stance,tick,true).arms)glove(ctx,view(arm[2]),43,"#6ce4ee");ctx.restore();}
+  for(const arm of rig.arms){const a=view(arm[0]),b=view(arm[1]),c=view(arm[2]);const start=[a[0]+(a[0]<480?-140:140),H+65];capsule(ctx,start,b,31,23,PLAYER.skin);capsule(ctx,b,c,23,17,PLAYER.skin);glove(ctx,b,c,35,PLAYER.gloves,(arm===rig.arms[0]?1:-1)*rig.lead);}
+  if(ghost){ctx.save();ctx.globalAlpha=.35;for(const [i,arm] of pose(ghost.player,ghost.stance,tick,true).arms.entries())glove(ctx,view(arm[1]),view(arm[2]),35,"#6ce4ee",(i===0?1:-1)*ghost.stance);ctx.restore();}
  }else{
   if(ghost)boxer(ctx,project,[(ghost.lateral||0)*.65,0,-clamp(ghost.distance||gap,1.1,2.5)/2],0,ghost.player,ghost.stance,tick,PLAYER,true,true);
-  if(project(player)[2]>project(partner)[2]){drawPlayer();drawPartner();}else{drawPartner();drawPlayer();}
+  if(solo)drawPlayer();else if(project(player)[2]>project(partner)[2]){drawPlayer();drawPartner();}else{drawPartner();drawPlayer();}
  }
  ctx.fillStyle="#dbe5f1";ctx.font="700 13px system-ui";ctx.fillText("CORNER COACH  /  "+["FIRST PERSON","LEFT SIDE","RIGHT SIDE","STANCE"][camera],24,28);
- ctx.fillStyle="#101722cc";ctx.fillRect(0,510,W,30);ctx.fillStyle="#edf2fa";ctx.font="700 15px system-ui";ctx.fillText(frame.phase+" · "+frame.pattern,24,530);
+ ctx.fillStyle="#101722cc";ctx.fillRect(0,510,W,30);ctx.fillStyle="#edf2fa";ctx.font="700 15px system-ui";ctx.fillText(frame.phase+(solo?" · SOLO TECHNIQUE":" · "+frame.pattern),24,530);
 }

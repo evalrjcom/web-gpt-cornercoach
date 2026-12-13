@@ -38,3 +38,7 @@ Review upstream changes before updating src/lesson.rs and src/sim.rs; rerun Rust
 ## v0.2.0 — articulated boxer renderer
 
 The Canvas renderer projects metre-scale 3D skeletons with two-link inverse kinematics, separate hip and shoulder rotation, articulated punch paths, slips, bobs, weaves, footwork, gloves and shaded kit. Four camera projections use the same pose data. All motion remains procedural and illustrative, not motion-captured or biomechanically validated. Run `node tests/pose.mjs` for fixed limb-length, pose and finite-coordinate rendering checks.
+
+## v0.2.1 — beginner-first lessons and glove alignment
+
+Learn opens on high guard, progresses through footwork, individual punches and defensive movements, and introduces combinations last. Solo lessons hide the partner. Previous/Next buttons traverse the curriculum; move keys or touch pads demonstrate individual techniques in Learn. New profiles start at 0.65×. Glove cuffs attach to the wrist and knuckles extend away from the elbow, with mirrored thumb silhouettes in all views including ghost replay. The renderer remains procedural; visual accuracy requires browser review.

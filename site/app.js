@@ -1,6 +1,7 @@
+import {LESSON_GROUPS,LESSON_ORDER,isSolo,lessonName} from "./curriculum.mjs";
 import {drawArena} from "./boxer.mjs";
 const $=id=>document.getElementById(id);
-const defaults={stance:0,difficulty:0,speed:"1",adaptive:false,voice:false,reduced:false,guides:true,loop:false,ghost:true,keys:"jkuinmwsadfhqezc",best:[0,0,0,0],medals:[0,0,0,0]};
+const defaults={stance:0,difficulty:0,speed:".65",adaptive:false,voice:false,reduced:false,guides:true,loop:false,ghost:true,keys:"jkuinmwsadfhqezc",best:[0,0,0,0],medals:[0,0,0,0]};
 let prefs={...defaults};
 try{prefs={...defaults,...JSON.parse(localStorage.getItem("cornercoach.v1")||"{}")};}catch{}
 if(typeof prefs.keys!=="string"||!/^[a-z]{16}$/.test(prefs.keys)||new Set(prefs.keys).size!==16)prefs.keys=defaults.keys;
@@ -10,12 +11,31 @@ let api,catalog,state,mode=0,camera=3,playing=false,started=false,markIn=null,ma
 const decoder=new TextDecoder();
 function read(fn){const ptr=fn(),len=api.cc_len();return JSON.parse(decoder.decode(new Uint8Array(api.memory.buffer,ptr,len)));}
 function refresh(){state=read(api.cc_state);}
-function selectMode(m){mode=m;camera=m===0?3:0;const entries=m===0?[...catalog.drills.map((x,i)=>[x,16+i]),...catalog.moves.map((x,i)=>[x.name,i])]: (m===1?catalog.drills:catalog.stages).map((x,i)=>[x,i]);$("exercise").replaceChildren(...entries.map(([name,value])=>new Option(name,value)));setup();}
+function selectMode(m){
+ mode=m;camera=m===0?3:0;
+ if(m===0){
+  $("exercise").replaceChildren(...LESSON_GROUPS.map(group=>{
+   const node=document.createElement("optgroup");node.label=group.name;
+   node.append(...group.ids.map(id=>new Option(lessonName(catalog,id),id)));return node;
+  }));
+  $("exercise").value=String(LESSON_ORDER[0]);
+ }else $("exercise").replaceChildren(...(m===1?catalog.drills:catalog.stages).map((name,i)=>new Option(name,i)));
+ setup();
+}
+function moveLesson(delta){
+ if(mode!==0)return;
+ const i=LESSON_ORDER.indexOf(+$("exercise").value),next=LESSON_ORDER[i+delta];
+ if(next!==undefined){$("exercise").value=String(next);setup();}
+}
 function setup(){playing=false;started=false;acc=0;markIn=markOut=null;stopVoice();api.cc_setup(mode,+$("exercise").value,+$("stance").value,+$("difficulty").value,+$("adaptive").checked,seed++);refresh();render();}
 function stopVoice(){if("speechSynthesis"in window)window.speechSynthesis.cancel();lastSpeech="";}
 function speak(cue){if(!$("voice").checked||!("speechSynthesis"in window)||cue===lastSpeech)return;lastSpeech=cue;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(cue);u.rate=1;window.speechSynthesis.speak(u);}
 function toggle(){if(!api)return;if(state.finished){if(state.suspended){api.cc_back();refresh();playing=false;render();return;}setup();}if(state.kind!=="session"&&state.cursor>=bounds()[1]){api.cc_seek(bounds()[0]);refresh();}playing=!playing;started=true;acc=0;if(playing)speak(state.cue);else stopVoice();render();}
-function action(i){if(api&&playing&&state.kind==="session"&&!state.finished){api.cc_input(i);refresh();render();}}
+function action(i){
+ if(!api)return;
+ if(mode===0){$("exercise").value=String(i);setup();toggle();return;}
+ if(playing&&state.kind==="session"&&!state.finished){api.cc_input(i);refresh();render();}
+}
 function bounds(){return state.kind==="replay"&&markIn!==null&&markOut!==null&&markIn!==markOut?[Math.min(markIn,markOut),Math.max(markIn,markOut)]:[0,state.max??0];}
 function replay(missed){if(api.cc_replay(+missed)){playing=false;stopVoice();markIn=markOut=null;refresh();render();}}
 function retry(){if(state.kind!=="replay")return;let [a,b]=bounds();if(markIn===null||markOut===null)a=b=0;if(api.cc_retry(a,b,seed++)){playing=true;started=true;markIn=markOut=null;refresh();render();}}
@@ -23,9 +43,12 @@ function back(){playing=false;stopVoice();api.cc_back();markIn=markOut=null;refr
 function mark(which){if(state.kind!=="replay")return;if(which===0)markIn=state.cursor;else markOut=state.cursor;render();}
 function render(){
  const live=state.kind==="session",rep=state.kind==="replay",s=state;
+ const lesson=+$("exercise").value,index=LESSON_ORDER.indexOf(lesson);
+ $("lessonNav").hidden=mode!==0;$("previousLesson").disabled=index<=0;$("nextLesson").disabled=index>=LESSON_ORDER.length-1;
+ $("lessonProgress").textContent=mode===0?"Lesson "+(index+1)+" / "+LESSON_ORDER.length+" · "+lessonName(catalog,lesson):"";
  document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.mode===mode));
  document.querySelectorAll("[data-camera]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.camera===camera));
- $("phase").textContent=s.frame.phase;$("cue").textContent=s.cue;$("detail").textContent=live?(s.adjustment||s.description):rep?(s.clean?"Clean rep":"Missed rep")+" • "+s.inputs.length+" recorded inputs":"Watch the movement, then try a drill.";
+ $("phase").textContent=s.frame.phase;$("cue").textContent=s.cue;$("detail").textContent=live?(s.adjustment||s.description):rep?(s.clean?"Clean rep":"Missed rep")+" • "+s.inputs.length+" recorded inputs":(isSolo(lesson)?"Practice one movement at a time. Return to guard before repeating.":"Combine the defense, counter and guard reset.");
  $("play").textContent=playing?"Pause":live?(s.finished?"New round":started?"Resume":"Start round"):"Play";
  $("step").disabled=live;$("seek").disabled=live;$("loop").disabled=live;
  $("seek").max=s.max??0;$("seek").value=s.cursor??0;
@@ -46,7 +69,7 @@ function render(){
  draw(s.frame,rep&&$("ghost").checked?s.ghost:null);
 }
 const ctx=$("ring").getContext("2d");
-function draw(f,ghost){drawArena(ctx,f,{camera,tick:state.elapsed??state.cursor??0,ghost,guides:$("guides").checked,reduced:$("reduced").checked});}
+function draw(f,ghost){drawArena(ctx,f,{camera,tick:state.elapsed??state.cursor??0,ghost,guides:$("guides").checked,reduced:$("reduced").checked,solo:mode===0&&isSolo(+$("exercise").value)});}
 function tick(now){const delta=lastTime?Math.min(100,now-lastTime):0;lastTime=now;
  if(playing&&api){acc+=delta*(mode===2&&state.kind==="session"?1:+$("speed").value)*60/1000;let n=Math.floor(acc);acc-=n;if(n>0){
  if(state.kind!=="session"){const [a,b]=bounds();let next=state.cursor+n;if(next>=b){if($("loop").checked)next=a+(next-a)%Math.max(1,b-a+1);else{next=b;playing=false;}}api.cc_seek(next);}else api.cc_tick(n);
@@ -61,6 +84,7 @@ async function init(){try{
  for(const key of ["adaptive","voice","reduced","guides","loop","ghost"]){$(key).checked=!!prefs[key];$(key).addEventListener("change",()=>{prefs[key]=$(key).checked;save();if(key==="adaptive")setup();else{if(key==="voice"&&!prefs.voice)stopVoice();render();}});}
  if(!("speechSynthesis"in window)){$("voice").disabled=true;$("voice").checked=false;}
  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>selectMode(+b.dataset.mode));document.querySelectorAll("[data-camera]").forEach(b=>b.onclick=()=>{camera=+b.dataset.camera;render();});
+ $("previousLesson").onclick=()=>moveLesson(-1);$("nextLesson").onclick=()=>moveLesson(1);
  $("exercise").onchange=setup;$("play").onclick=toggle;$("reset").onclick=setup;$("step").onclick=()=>{if(state.kind!=="session"){playing=false;stopVoice();api.cc_tick(1);refresh();render();}};
  $("seek").oninput=()=>{playing=false;stopVoice();api.cc_seek(+$("seek").value);refresh();render();};
  $("last").onclick=()=>replay(false);$("missed").onclick=()=>replay(true);$("back").onclick=back;$("retry").onclick=retry;$("markIn").onclick=()=>mark(0);$("markOut").onclick=()=>mark(1);
