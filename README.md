@@ -46,3 +46,6 @@ Learn opens on high guard, progresses through footwork, individual punches and d
 ## v0.3.0 — Studio 3D
 
 The default renderer is a locally bundled, pinned Three.js WebGL studio with original procedural athlete meshes, articulated limb segments, modeled faces, 3D wrist-aligned gloves, boxing apparel, directional lighting, floor shadows and four perspectives. No externally hosted models or animation assets are used. Run `npm install --ignore-scripts && npm run vendor` before starting the local HTTP server. A compatibility Canvas renderer remains available on unsupported GPUs. These are procedural rigid-part models, not scanned athletes, skinned commercial meshes or motion-captured animation; the browser and device visual quality still requires manual verification. Three.js MIT license ships with the generated vendor files.
+
+## v0.3.1 — numbered combinations
+1 jab, 2 cross, 3 lead hook, 4 rear hook, 5 lead uppercut, 6 rear uppercut. Learn includes eight numbered solo sequences with highlighting, seeking, slow motion and optional spoken calls. Number keys trigger punches; F1–F4 select cameras. These demonstrations do not alter Rust scoring.
